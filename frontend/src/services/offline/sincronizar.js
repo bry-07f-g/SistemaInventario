@@ -305,6 +305,10 @@ export function vigilarConexion() {
   })
 
   contarCola()
+
+  // Al abrir la app: si quedaron cambios sin enviar de la última vez (por
+  // ejemplo, se cerró el programa sin internet), se envían de una vez.
+  if (estadoConexion().enLinea) sincronizar()
 }
 
 export async function probarConexion() {

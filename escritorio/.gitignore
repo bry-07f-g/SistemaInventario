@@ -1,0 +1,4 @@
+# Se crean solos al construir: no se suben al repositorio
+node_modules
+web
+instalador

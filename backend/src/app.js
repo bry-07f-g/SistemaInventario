@@ -20,8 +20,12 @@ app.set('trust proxy', 1)
 
 // CORS: el navegador bloquea por seguridad que una página (el frontend, en
 // el puerto 5173) hable con otro servidor (este backend, en el 3000).
-// Con esto le decimos que SOLO la dirección del frontend tiene permiso.
-app.use(cors({ origin: process.env.FRONTEND_URL }))
+// Con esto le decimos que SOLO estas direcciones tienen permiso:
+//  - la del frontend (FRONTEND_URL)
+//  - la del programa de escritorio (app://inventario), que sirve la misma
+//    página desde dentro del programa
+const ORIGENES_PERMITIDOS = [process.env.FRONTEND_URL, 'app://inventario']
+app.use(cors({ origin: ORIGENES_PERMITIDOS }))
 
 // Permite leer el cuerpo de las peticiones cuando viene en formato JSON
 app.use(express.json())

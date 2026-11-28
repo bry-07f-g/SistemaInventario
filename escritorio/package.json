@@ -1,0 +1,37 @@
+{
+  "name": "sistema-inventario-escritorio",
+  "productName": "Sistema de Inventario",
+  "version": "2.0.0",
+  "description": "Programa de escritorio del Sistema de Inventario (funciona sin internet)",
+  "author": "Bryan Franco Gomez",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "web": "npm --prefix ../frontend run build -- --mode escritorio --outDir ../escritorio/web --emptyOutDir",
+    "start": "npm run web && electron .",
+    "instalador": "npm run web && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "co.forage.inventario",
+    "productName": "Sistema de Inventario",
+    "files": ["main.js", "icono.png", "web/**/*"],
+    "directories": {
+      "output": "instalador"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icono.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Sistema de Inventario"
+    }
+  }
+}

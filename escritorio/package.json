@@ -31,7 +31,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Sistema de Inventario"
+      "shortcutName": "Sistema de Inventario",
+      "artifactName": "Sistema-de-Inventario-Setup.${ext}"
     }
   }
 }

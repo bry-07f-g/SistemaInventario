@@ -1,6 +1,7 @@
 // NavLink es un enlace que, además, sabe si es la página actual
 // (le agrega solo la clase "active" para que podamos resaltarlo).
 import { NavLink } from 'react-router-dom'
+import BotonDescarga from './BotonDescarga.jsx'
 import SelectorInventario from './SelectorInventario.jsx'
 
 // Header de la versión 2. Recibe por props:
@@ -22,6 +23,8 @@ function Header({ usuario, inventarioId, onCambiarInventario, puedeMover, onSali
             {usuario.nombre}
             {usuario.esSuperAdmin && <span className="insignia">Super administrador</span>}
           </span>
+          {/* Instalar el programa de escritorio (solo en la web, en computador) */}
+          <BotonDescarga />
           <button type="button" className="boton" onClick={onSalir}>
             Cerrar sesión
           </button>

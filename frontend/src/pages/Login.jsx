@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import BotonDescarga from '../components/BotonDescarga.jsx'
 import Campo from '../components/Campo.jsx'
 import { useErrores } from '../hooks/useErrores.js'
 import { iniciarSesion } from '../services/api.js'
@@ -86,6 +87,9 @@ function Login({ onEntrar, aviso }) {
         <small className="campo__ayuda">
           ¿Olvidaste tu contraseña? Pídele al administrador que te asigne una nueva.
         </small>
+
+        {/* Instalar el programa de escritorio (solo en la web, en computador) */}
+        <BotonDescarga className="login__descarga" />
       </form>
     </div>
   )

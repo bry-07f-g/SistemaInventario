@@ -101,8 +101,11 @@ function Empresas({ onCambio }) {
     [],
   )
 
+  useEffect(() => {
+    cargar()
+  }, [cargar])
 
-  // Cuando se pulsa "Actualizar" en el header, se vuelve a pedir la lista
+    // Cuando se pulsa "Actualizar" en el header, se vuelve a pedir la lista
   useEffect(() => {
     window.addEventListener('inventario:actualizar', cargar)
     return () => window.removeEventListener('inventario:actualizar', cargar)

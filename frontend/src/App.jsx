@@ -18,6 +18,8 @@ import {
   listarProductos,
   obtenerUsuarioActual,
 } from './services/api.js'
+import { estadoConexion } from './services/offline/conexion.js'
+import { sincronizar } from './services/offline/sincronizar.js'
 
 // VERSIÓN 2: App es el "cerebro" de la página. Decide:
 //  1) ¿Hay sesión?  No -> pantalla de login.  Sí -> el sistema.
@@ -44,6 +46,12 @@ function App() {
   const [movimientos, setMovimientos] = useState([])
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
+
+  
+  // Botón "Actualizar": hora de la última vez que se trajeron datos del
+  // servidor y si se está actualizando ahora mismo
+  const [actualizadoEn, setActualizadoEn] = useState(null)
+  const [actualizando, setActualizando] = useState(false)
 
   // Cuenta las cargas pedidas. Si la persona cambia de empresa rápido,
   // puede llegar tarde la respuesta de la empresa anterior: con este
@@ -114,6 +122,8 @@ function App() {
         setProductos(listaProductos)
         setMovimientos(listaMovimientos)
         setError(null)
+        // Solo cuenta como "actualizado" si los datos vinieron del servidor
+        if (estadoConexion().enLinea) setActualizadoEn(Date.now())
       })
       .catch((fallo) => {
         if (estaCarga !== ultimaCarga.current) return
@@ -172,6 +182,26 @@ function App() {
       setMovimientos([])
       setCargando(nuevo !== null)
       setInventarioId(nuevo)
+    }
+  }
+
+    // Botón "Actualizar" del header: trae lo último del servidor SIN
+  // recargar la página ni cambiar de pantalla.
+  //  1) primero envía los cambios pendientes (si había), para no perderlos
+  //  2) vuelve a preguntar "quién soy" (empresas y permisos pueden cambiar)
+  //  3) recarga objetos e historial de la empresa elegida
+  //  4) avisa a Usuarios y Empresas para que recarguen sus listas
+  async function actualizar() {
+    setActualizando(true)
+    try {
+      await sincronizar()
+      await refrescarUsuario()
+      await cargarDatos()
+      window.dispatchEvent(new CustomEvent('inventario:actualizar'))
+    } catch (fallo) {
+      setError(fallo.message)
+    } finally {
+      setActualizando(false)
     }
   }
 
@@ -316,6 +346,9 @@ function App() {
         onCambiarInventario={cambiarInventario}
         puedeMover={puedeMover}
         onSalir={() => salir()}
+        actualizadoEn={actualizadoEn}
+        actualizando={actualizando}
+        onActualizar={actualizar}
       />
 
       <main className="contenido">{contenido}</main>

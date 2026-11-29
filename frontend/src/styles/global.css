@@ -1397,3 +1397,47 @@ input[type="file"]::file-selector-button:hover {
   justify-content: center;
   margin-top: 4px;
 }
+
+/* ----- Botón "Actualizar" ----- */
+.actualizar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* "Actualizado hace 2 min" */
+.actualizar__texto {
+  font-size: 0.75rem;
+  color: #666;
+  white-space: nowrap;
+}
+
+.actualizar__boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.actualizar__boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.actualizar__icono {
+  display: inline-block;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* Mientras actualiza, la flechita da vueltas */
+.actualizar__icono--girando {
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}

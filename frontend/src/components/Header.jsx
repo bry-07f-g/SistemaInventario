@@ -1,6 +1,7 @@
 // NavLink es un enlace que, además, sabe si es la página actual
 // (le agrega solo la clase "active" para que podamos resaltarlo).
 import { NavLink } from 'react-router-dom'
+import BotonActualizar from './BotonActualizar.jsx'
 import BotonDescarga from './BotonDescarga.jsx'
 import SelectorInventario from './SelectorInventario.jsx'
 
@@ -9,7 +10,18 @@ import SelectorInventario from './SelectorInventario.jsx'
 //  - inventarioId / onCambiarInventario: empresa elegida y cómo cambiarla
 //  - puedeMover: si puede ingresar o despachar en la empresa elegida
 //  - onSalir: cerrar sesión
-function Header({ usuario, inventarioId, onCambiarInventario, puedeMover, onSalir }) {
+//  - onSalir: cerrar sesión
+//  - actualizadoEn / actualizando / onActualizar: para el botón "Actualizar"
+function Header({
+  usuario,
+  inventarioId,
+  onCambiarInventario,
+  puedeMover,
+  onSalir,
+  actualizadoEn,
+  actualizando,
+  onActualizar,
+}) {
   return (
     <header className="header">
       {/* Fila de arriba: saludo, quién soy y botón de salir */}
@@ -23,6 +35,12 @@ function Header({ usuario, inventarioId, onCambiarInventario, puedeMover, onSali
             {usuario.nombre}
             {usuario.esSuperAdmin && <span className="insignia">Super administrador</span>}
           </span>
+          {/* Traer los cambios hechos en otros equipos */}
+          <BotonActualizar
+            actualizadoEn={actualizadoEn}
+            actualizando={actualizando}
+            onActualizar={onActualizar}
+          />
           {/* Instalar el programa de escritorio (solo en la web, en computador) */}
           <BotonDescarga />
           <button type="button" className="boton" onClick={onSalir}>

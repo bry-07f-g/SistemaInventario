@@ -132,7 +132,45 @@ function booleanoOpcional(valor) {
   return valor === true || valor === 'true'
 }
 
+// (Versión 3) Precio por unidad: número desde 0, con máximo 2 decimales.
+// Acepta "1500", "19.99" o "19,99" (con coma, como se escribe en Colombia).
+// Si no se envía, devuelve null (sin precio / no cambiar).
+const PRECIO_MAXIMO = 999999999999.99
+function precioOpcional(valor) {
+  if (valor === undefined || valor === null || valor === '') return null
+  const texto = String(valor).trim().replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(texto)) {
+    throw new ErrorHttp(400, 'El precio debe ser un número de 0 en adelante, con máximo 2 decimales')
+  }
+  const numero = Number(texto)
+  if (numero > PRECIO_MAXIMO) throw new ErrorHttp(400, 'El precio es demasiado alto')
+  return numero
+}
+
+// (Versión 3) Moneda del precio: solo dólares o pesos colombianos
+const MONEDAS = ['USD', 'COP']
+function monedaOpcional(valor) {
+  if (valor === undefined || valor === null || valor === '') return null
+  const texto = String(valor).trim().toUpperCase()
+  if (!MONEDAS.includes(texto)) throw new ErrorHttp(400, 'La moneda debe ser USD o COP')
+  return texto
+}
+
+// Precio y moneda van juntos: si llega uno, debe llegar el otro.
+// Devuelve { precio, moneda } (los dos null si no se envió ninguno).
+function precioConMoneda(cuerpo) {
+  const precio = precioOpcional(cuerpo.precio)
+  const moneda = monedaOpcional(cuerpo.moneda)
+  if ((precio === null) !== (moneda === null)) {
+    throw new ErrorHttp(400, 'Escribe el precio y elige su moneda (USD o COP)')
+  }
+  return { precio, moneda }
+}
+
 module.exports = {
+  precioOpcional,
+  monedaOpcional,
+  precioConMoneda,
   uuidOpcional,
   fechaOpcional,
   booleanoOpcional,

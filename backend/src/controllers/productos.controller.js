@@ -18,6 +18,8 @@ const { guardarImagen, borrarImagen, descartarSubida } = require('../utils/archi
 const pool = require('../config/database')
 const { conTransaccion } = require('../utils/transaccion')
 const { ErrorHttp } = require('../utils/errores')
+const { puedeVerPrecios } = require('../middlewares/auth')
+const { tasaActual } = require('../utils/tasa')
 const {
   textoObligatorio,
   textoOpcional,
@@ -26,6 +28,7 @@ const {
   leerId,
   uuidOpcional,
   fechaOpcional,
+  precioConMoneda,
 } = require('../utils/validar')
 
 // Tope para la cantidad: evita números absurdos y que al sumar se desborde
@@ -33,7 +36,25 @@ const CANTIDAD_MAXIMA = 1000000
 
 // Columnas que se devuelven de cada objeto (así no repetimos la lista)
 // version_datos: sube con cada edición (lo usa la app sin internet)
-const COLUMNAS = 'id, nombre, descripcion, cantidad, cantidad_minima, imagen, version_datos, uuid_cliente'
+// precio, moneda: (Versión 3) precio por unidad y la moneda en que se escribió
+const COLUMNAS =
+  'id, nombre, descripcion, cantidad, cantidad_minima, precio, moneda, imagen, version_datos, uuid_cliente'
+
+// (Versión 3) Prepara un objeto para enviarlo al frontend:
+//  - MySQL devuelve los DECIMAL como texto ("19.99"): se pasan a número
+//  - si la persona NO puede ver precios, se quitan precio y moneda
+function formatoProducto(fila, conPrecio) {
+  const { precio, moneda, ...resto } = fila
+  if (!conPrecio) return resto
+  return { ...resto, precio: precio === null ? null : Number(precio), moneda }
+}
+
+// (Versión 3) Tasa del día (pesos por 1 dólar) para guardarla en el
+// movimiento. Solo hace falta si hay precio. null si no se pudo conseguir.
+async function tasaParaMovimiento(precio) {
+  if (precio === null) return null
+  return (await tasaActual())?.copPorUsd ?? null
+}
 
 // ---------------------------------------------------------------------
 // GET /api/productos  ->  lista los objetos del inventario elegido
@@ -45,7 +66,8 @@ async function listar(req, res) {
     `SELECT ${COLUMNAS} FROM productos WHERE inventario_id = ? ORDER BY nombre`,
     [req.inventarioId],
   )
-  res.json(filas)
+  const conPrecio = puedeVerPrecios(req)
+  res.json(filas.map((fila) => formatoProducto(fila, conPrecio)))
 }
 
 // ---------------------------------------------------------------------
@@ -80,6 +102,9 @@ async function crear(req, res) {
     const entrego = textoObligatorio(cuerpo.entrego, 'quién entregó', 100)
     const recibio = textoObligatorio(cuerpo.recibio, 'quién recibió', 100)
     const observacion = textoOpcional(cuerpo.observacion, 'observación', 255)
+    // (Versión 3) Precio por unidad y su moneda. El frontend lo pide
+    // siempre; aquí es opcional para que las apps viejas sigan funcionando.
+    const { precio, moneda } = precioConMoneda(cuerpo)
 
     // Solo llegan desde la app sin internet al sincronizar:
     //   uuid_cliente -> identificador que la app le dio al objeto
@@ -102,12 +127,13 @@ async function crear(req, res) {
         }
         await descartarSubida(archivo, null) // la foto repetida sobra
         guardado = true // (para que el catch no intente borrar nada más)
-        return res.status(200).json({ ...existente, repetido: true })
+        return res.status(200).json({ ...formatoProducto(existente, true), repetido: true })
       }
     }
 
-    // Con todo validado, dejamos la imagen guardada (si se envió una)
-    if (archivo) imagen = await guardarImagen(archivo)
+
+    // Tasa del día para guardarla en el primer ingreso (si hay precio)
+    const tasa = await tasaParaMovimiento(precio)
 
     // 2) Guardar el objeto y su primer ingreso, juntos
     const id = await conTransaccion(async (conexion) => {
@@ -116,19 +142,21 @@ async function crear(req, res) {
       // eso permitiría un ataque llamado "inyección SQL".
       const [resultado] = await conexion.execute(
         `INSERT INTO productos
-           (inventario_id, nombre, descripcion, cantidad, cantidad_minima, imagen, uuid_cliente)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [req.inventarioId, nombre, descripcion, cantidad, cantidadMinima, imagen, uuid],
+           (inventario_id, nombre, descripcion, cantidad, cantidad_minima,
+            precio, moneda, imagen, uuid_cliente)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [req.inventarioId, nombre, descripcion, cantidad, cantidadMinima, precio, moneda, imagen, uuid],
       )
 
       // COALESCE(?, CURRENT_TIMESTAMP): la fecha real si llegó; si no, ahora
+      // El movimiento guarda el precio, la moneda y la tasa de este momento
       await conexion.execute(
         `INSERT INTO movimientos
-           (inventario_id, producto_id, producto_nombre, tipo, cantidad,
+           (inventario_id, producto_id, producto_nombre, tipo, cantidad, precio, moneda, tasa,
             entrego, recibio, observacion, usuario_id, usuario_nombre, fecha)
-         VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
+         VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
         [
-          req.inventarioId, resultado.insertId, nombre, cantidad,
+          req.inventarioId, resultado.insertId, nombre, cantidad, precio, moneda, tasa,
           entrego, recibio, observacion, req.usuario.id, req.usuario.nombre, fecha,
         ],
       )
@@ -139,8 +167,8 @@ async function crear(req, res) {
 
     // 201 = "creado"
     res.status(201).json({
-      id, nombre, descripcion, cantidad, cantidad_minima: cantidadMinima, imagen,
-      version_datos: 0, uuid_cliente: uuid,
+      id, nombre, descripcion, cantidad, cantidad_minima: cantidadMinima,
+      precio, moneda, imagen, version_datos: 0, uuid_cliente: uuid,
     })
   } catch (error) {
     // Si no se guardó nada, la imagen subida sobra: la borramos
@@ -154,7 +182,9 @@ async function crear(req, res) {
         `SELECT ${COLUMNAS} FROM productos WHERE uuid_cliente = ?`,
         [uuid],
       )
-      if (existentes.length > 0) return res.status(200).json({ ...existentes[0], repetido: true })
+      if (existentes.length > 0) {
+        return res.status(200).json({ ...formatoProducto(existentes[0], true), repetido: true })
+      }
     }
 
     // El nombre no se repite DENTRO del mismo inventario: si ya existe,
@@ -194,6 +224,8 @@ async function actualizar(req, res) {
     // lo editó mientras tanto, la versión ya subió y lo avisamos (409) en
     // vez de pisar ese cambio. En línea no se envía (null = no revisar).
     const versionVista = enteroNoNegativoOpcional(cuerpo.version_datos, 'versión', 2147483647)
+        // (Versión 3) Precio nuevo (opcional): si no se envía, se queda el que tenía
+    const { precio, moneda } = precioConMoneda(cuerpo)
 
     // Con todo validado, guardamos la imagen nueva (si se envió una)
     if (archivo) imagenSubida = await guardarImagen(archivo)
@@ -226,9 +258,11 @@ async function actualizar(req, res) {
         `UPDATE productos
             SET nombre = ?, descripcion = ?, imagen = ?,
                 cantidad_minima = COALESCE(?, cantidad_minima),
+                precio = COALESCE(?, precio),
+                moneda = COALESCE(?, moneda),
                 version_datos = version_datos + 1
           WHERE id = ?`,
-        [nombre, descripcion, imagenNueva, cantidadMinima, id],
+        [nombre, descripcion, imagenNueva, cantidadMinima, precio, moneda, id],
       )
 
       // El historial muestra el nombre del objeto: si cambió, lo actualizamos
@@ -247,7 +281,7 @@ async function actualizar(req, res) {
 
     const [filas] = await pool.execute(`SELECT ${COLUMNAS} FROM productos WHERE id = ?`, [id])
     if (filas.length === 0) throw new ErrorHttp(404, 'El objeto no existe')
-    res.json(filas[0])
+    res.json(formatoProducto(filas[0], puedeVerPrecios(req)))
   } catch (error) {
     if (!guardado) await descartarSubida(archivo, imagenSubida)
 

@@ -76,9 +76,12 @@ async function guardarPermisos(conexion, usuarioId, permisos) {
     await conexion.execute(
       `INSERT INTO permisos
          (usuario_id, inventario_id, puede_ver, puede_crear, puede_editar,
-          puede_eliminar, puede_ingresar, puede_despachar)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [usuarioId, p.inventario_id, p.ver, p.crear, p.editar, p.eliminar, p.ingresar, p.despachar],
+          puede_eliminar, puede_ingresar, puede_despachar, puede_dashboard)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        usuarioId, p.inventario_id, p.ver, p.crear, p.editar,
+        p.eliminar, p.ingresar, p.despachar, p.dashboard,
+      ],
     )
   }
 }

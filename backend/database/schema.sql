@@ -70,6 +70,7 @@ nombre VARCHAR(100) NOT NULL UNIQUE, descripcion TEXT NULL,
 
 -- (Versión 2.1) Igual que en usuarios: creado sin internet.
 
+
 uuid_cliente  CHAR(36) NULL UNIQUE,
 
   created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -93,6 +94,8 @@ puede_editar BOOLEAN NOT NULL DEFAULT FALSE, -- editar datos y foto
 puede_eliminar BOOLEAN NOT NULL DEFAULT FALSE, -- borrar objetos
 puede_ingresar BOOLEAN NOT NULL DEFAULT FALSE, -- sumar unidades
 puede_despachar BOOLEAN NOT NULL DEFAULT FALSE, -- entregar unidades
+-- (Versión 3) ver el dashboard (gráficas de entradas, salidas e ingresos)
+puede_dashboard BOOLEAN NOT NULL DEFAULT FALSE,
 
 -- Llave primaria COMPUESTA: la pareja (usuario, inventario) no se
 -- repite. Un usuario tiene como máximo una fila por inventario.
@@ -124,6 +127,12 @@ nombre VARCHAR(100) NOT NULL,
 descripcion TEXT NULL,
 cantidad INT NOT NULL DEFAULT 0,
 cantidad_minima INT NOT NULL DEFAULT 0,
+
+-- (Versión 3) Precio por unidad y la moneda en que se escribió
+-- ('USD' o 'COP'). La otra moneda se calcula con la tasa del día.
+-- NULL = todavía sin precio.
+precio DECIMAL(14, 2) NULL,
+moneda CHAR(3) NULL,
 imagen VARCHAR(255) NULL,
 
 -- (Versión 2.1) Sube en 1 cada vez que se EDITA el objeto. Sirve para
@@ -165,6 +174,13 @@ producto_id INT NULL,
 producto_nombre VARCHAR(100) NOT NULL,
 tipo ENUM('entrada', 'salida') NOT NULL,
 cantidad INT NOT NULL,
+
+-- (Versión 3) Precio por unidad, moneda y tasa (pesos por 1 dólar) que
+-- había CUANDO se hizo el movimiento. Así las gráficas de dinero del
+-- pasado no cambian aunque después cambie el precio o el dólar.
+precio DECIMAL(14, 2) NULL,
+moneda CHAR(3) NULL,
+tasa DECIMAL(12, 4) NULL,
 entrego VARCHAR(100) NOT NULL,
 recibio VARCHAR(100) NOT NULL,
 observacion VARCHAR(255) NULL,
@@ -215,4 +231,17 @@ uuid_cliente     CHAR(36) NULL UNIQUE,
   -- y "los pendientes de la empresa X".
   INDEX idx_movimientos_inventario_fecha (inventario_id, fecha),
   INDEX idx_movimientos_inventario_estado (inventario_id, estado)
+);
+
+-- =====================================================================
+-- TABLA: tasa_cambio (Versión 3)
+-- Una sola fila (id = 1) con cuántos pesos colombianos vale 1 dólar.
+-- El backend la consulta sola en internet y la guarda aquí; si un día no
+-- hay internet, se sigue usando la última guardada.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS tasa_cambio (
+    id TINYINT PRIMARY KEY,
+    cop_por_usd DECIMAL(12, 4) NOT NULL,
+    fuente VARCHAR(100) NOT NULL,
+    actualizada_en DATETIME NOT NULL
 );

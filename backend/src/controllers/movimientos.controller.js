@@ -12,6 +12,8 @@
 const pool = require('../config/database')
 const { conTransaccion } = require('../utils/transaccion')
 const { ErrorHttp, esUuidRepetido } = require('../utils/errores')
+const { puedeVerPrecios } = require('../middlewares/auth')
+const { tasaActual } = require('../utils/tasa')
 const {
   textoObligatorio,
   textoOpcional,
@@ -20,6 +22,7 @@ const {
   uuidOpcional,
   fechaOpcional,
   booleanoOpcional,
+  precioConMoneda,
 } = require('../utils/validar')
 
 // Mismo tope que en productos: evita números absurdos
@@ -29,9 +32,25 @@ const CANTIDAD_MAXIMA = 1000000
 //   usuario_nombre -> quién lo registró en el sistema
 //   estado         -> 'aplicado' (normal), 'pendiente' o 'cancelado'
 //                     (estos dos se usarán con la app sin internet)
-const COLUMNAS = `id, producto_id, producto_nombre, tipo, cantidad,
+//   precio, moneda, tasa -> (Versión 3) precio por unidad, su moneda y la
+//                     tasa (pesos por dólar) que había en ese momento
+const COLUMNAS = `id, producto_id, producto_nombre, tipo, cantidad, precio, moneda, tasa,
                   entrego, recibio, observacion, usuario_nombre, estado, fecha,
                   uuid_cliente`
+
+// (Versión 3) Prepara un movimiento para el frontend: los DECIMAL llegan
+// como texto y se pasan a número; si la persona no puede ver precios, se
+// quitan precio, moneda y tasa.
+function formatoMovimiento(fila, conPrecio = true) {
+  const { precio, moneda, tasa, ...resto } = fila
+  if (!conPrecio) return resto
+  return {
+    ...resto,
+    precio: precio === null ? null : Number(precio),
+    moneda,
+    tasa: tasa === null ? null : Number(tasa),
+  }
+}
 
 // Lee un movimiento y la cantidad ACTUAL de su objeto (para responder)
 async function movimientoConProducto(conexion, movimientoId) {
@@ -39,7 +58,7 @@ async function movimientoConProducto(conexion, movimientoId) {
     `SELECT ${COLUMNAS} FROM movimientos WHERE id = ?`,
     [movimientoId],
   )
-  const movimiento = movimientos[0]
+  const movimiento = formatoMovimiento(movimientos[0])
   let producto = null
   if (movimiento.producto_id !== null) {
     const [productos] = await conexion.execute(
@@ -68,7 +87,8 @@ async function listar(req, res) {
       ORDER BY fecha DESC, id DESC`,
     [req.inventarioId],
   )
-  res.json(filas)
+  const conPrecio = puedeVerPrecios(req)
+  res.json(filas.map((fila) => formatoMovimiento(fila, conPrecio)))
 }
 
 // ---------------------------------------------------------------------
@@ -112,6 +132,9 @@ async function registrar(req, res) {
   const uuid = uuidOpcional(cuerpo.uuid_cliente)
   const fecha = fechaOpcional(cuerpo.fecha)
   const permitirPendiente = booleanoOpcional(cuerpo.permitir_pendiente)
+    // (Versión 3) En una ENTRADA se puede enviar un precio nuevo por unidad:
+  // queda como el precio actual del objeto. En las salidas no se usa.
+  const precioNuevo = tipo === 'entrada' ? precioConMoneda(cuerpo) : { precio: null, moneda: null }
 
   // ¿Ya se había sincronizado este movimiento? Entonces no se repite:
   // se devuelve el que ya existe (con la cantidad actual del objeto).
@@ -129,6 +152,10 @@ async function registrar(req, res) {
     }
   }
 
+    // Tasa del día (pesos por dólar): se guarda en el movimiento para que
+  // las gráficas de dinero del pasado no cambien. Se pide ANTES de la
+  // transacción para no tener el objeto bloqueado mientras se consulta.
+  const tasaDelDia = (await tasaActual())?.copPorUsd ?? null
   // 2) Actualizar la cantidad y anotar el movimiento, todo junto
   const resultado = await conTransaccion(async (conexion) => {
     // "FOR UPDATE" bloquea la fila del producto hasta que termine la
@@ -137,11 +164,17 @@ async function registrar(req, res) {
     // leer "10", sacar 8 cada una, y el stock quedaría en -6.
     // "AND inventario_id = ?": solo objetos del inventario elegido.
     const [productos] = await conexion.execute(
-      'SELECT id, nombre, cantidad FROM productos WHERE id = ? AND inventario_id = ? FOR UPDATE',
+      'SELECT id, nombre, cantidad, precio, moneda FROM productos WHERE id = ? AND inventario_id = ? FOR UPDATE',
       [productoId, req.inventarioId],
     )
     if (productos.length === 0) throw new ErrorHttp(404, 'El objeto no existe', 'NO_EXISTE')
     const producto = productos[0]
+
+    // Precio que queda en el movimiento: el nuevo (si llegó en la entrada)
+    // o el que ya tenía el objeto
+    const precio = precioNuevo.precio ?? (producto.precio === null ? null : Number(producto.precio))
+    const moneda = precioNuevo.moneda ?? producto.moneda
+    const tasa = precio === null ? null : tasaDelDia
 
     // Calcular la cantidad nueva
     let cantidadNueva
@@ -172,9 +205,12 @@ async function registrar(req, res) {
       }
     }
 
-    if (estado === 'aplicado') {
-      await conexion.execute('UPDATE productos SET cantidad = ? WHERE id = ?', [
-        cantidadNueva,
+
+    // Entrada con precio nuevo: pasa a ser el precio actual del objeto
+    if (precioNuevo.precio !== null) {
+      await conexion.execute('UPDATE productos SET precio = ?, moneda = ? WHERE id = ?', [
+        precioNuevo.precio,
+        precioNuevo.moneda,
         productoId,
       ])
     }
@@ -183,12 +219,12 @@ async function registrar(req, res) {
     // elimina después, el historial seguirá diciendo quién y qué fue.
     const [insercion] = await conexion.execute(
       `INSERT INTO movimientos
-         (inventario_id, producto_id, producto_nombre, tipo, cantidad,
+         (inventario_id, producto_id, producto_nombre, tipo, cantidad, precio, moneda, tasa,
           entrego, recibio, observacion, usuario_id, usuario_nombre,
           estado, uuid_cliente, fecha)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
       [
-        req.inventarioId, productoId, producto.nombre, tipo, cantidad,
+        req.inventarioId, productoId, producto.nombre, tipo, cantidad, precio, moneda, tasa,
         entrego, recibio, observacion, req.usuario.id, req.usuario.nombre,
         estado, uuid, fecha,
       ],

@@ -9,7 +9,8 @@ const { ErrorHttp } = require('../utils/errores')
 const { leerToken } = require('../utils/sesion')
 const { leerId } = require('../utils/validar')
 
-// Las seis acciones posibles y la columna de la tabla permisos de cada una
+// Las acciones posibles y la columna de la tabla permisos de cada una
+// (Versión 3: se agregó "dashboard")
 const COLUMNAS_PERMISO = {
   ver: 'puede_ver',
   crear: 'puede_crear',
@@ -17,6 +18,7 @@ const COLUMNAS_PERMISO = {
   eliminar: 'puede_eliminar',
   ingresar: 'puede_ingresar',
   despachar: 'puede_despachar',
+  dashboard: 'puede_dashboard',
 }
 
 // ---------------------------------------------------------------------
@@ -95,6 +97,7 @@ function exigirPermiso(...acciones) {
     if (inventarios.length === 0) throw new ErrorHttp(404, 'El inventario no existe')
 
     // El super admin puede todo en todos los inventarios
+    req.permiso = null
     if (!req.usuario.esSuperAdmin) {
       const [filas] = await pool.query(
         'SELECT * FROM permisos WHERE usuario_id = ? AND inventario_id = ?',
@@ -109,6 +112,9 @@ function exigirPermiso(...acciones) {
       if (faltan.length > 0) {
         throw new ErrorHttp(403, `No tienes permiso para: ${faltan.join(', ')}`)
       }
+      // Se guarda la fila para que el controlador sepa qué más puede hacer
+      // (por ejemplo, si puede ver los precios)
+      req.permiso = permiso
     }
 
     req.inventarioId = inventarioId
@@ -116,4 +122,15 @@ function exigirPermiso(...acciones) {
   }
 }
 
-module.exports = { autenticar, soloSuperAdmin, exigirPermiso, COLUMNAS_PERMISO }
+// ---------------------------------------------------------------------
+// (Versión 3) ¿Puede ver los PRECIOS en este inventario?
+// Solo quien ingresa, despacha o edita (o el super admin). Quien solo
+// tiene "ver" no ve precios. Se usa DESPUÉS de exigirPermiso.
+// ---------------------------------------------------------------------
+function puedeVerPrecios(req) {
+  if (req.usuario.esSuperAdmin) return true
+  const p = req.permiso
+  return Boolean(p && (p.puede_ingresar || p.puede_despachar || p.puede_editar))
+}
+
+module.exports = { autenticar, soloSuperAdmin, exigirPermiso, puedeVerPrecios, COLUMNAS_PERMISO }

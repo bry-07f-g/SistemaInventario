@@ -49,7 +49,7 @@ async function inventariosDe(usuario) {
       eliminar: Boolean(f.puede_eliminar),
       ingresar: Boolean(f.puede_ingresar),
       despachar: Boolean(f.puede_despachar),
-      dashboard: Boolean(f.puede_dashboard),,
+      dashboard: Boolean(f.puede_dashboard),
     },
   }))
 }

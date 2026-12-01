@@ -131,6 +131,8 @@ async function crear(req, res) {
       }
     }
 
+    // Con todo validado, dejamos la imagen guardada (si se envió una)
+    if (archivo) imagen = await guardarImagen(archivo)
 
     // Tasa del día para guardarla en el primer ingreso (si hay precio)
     const tasa = await tasaParaMovimiento(precio)

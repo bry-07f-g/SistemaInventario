@@ -205,6 +205,12 @@ async function registrar(req, res) {
       }
     }
 
+    if (estado === 'aplicado') {
+      await conexion.execute('UPDATE productos SET cantidad = ? WHERE id = ?', [
+        cantidadNueva,
+        productoId,
+      ])
+    }
 
     // Entrada con precio nuevo: pasa a ser el precio actual del objeto
     if (precioNuevo.precio !== null) {

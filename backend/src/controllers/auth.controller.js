@@ -32,7 +32,7 @@ async function inventariosDe(usuario) {
   // JOIN: une cada fila de permisos con el nombre de su inventario
   const [filas] = await pool.query(
     `SELECT i.id, i.nombre, p.puede_ver, p.puede_crear, p.puede_editar,
-       p.puede_eliminar, p.puede_ingresar, p.puede_despachar
+       p.puede_eliminar, p.puede_ingresar, p.puede_despachar, p.puede_dashboard
        FROM permisos p
        JOIN inventarios i ON i.id = p.inventario_id
       WHERE p.usuario_id = ?
@@ -48,7 +48,8 @@ async function inventariosDe(usuario) {
       editar: Boolean(f.puede_editar),
       eliminar: Boolean(f.puede_eliminar),
       ingresar: Boolean(f.puede_ingresar),
-      dashboard: Boolean(f.puede_dashboard),
+      despachar: Boolean(f.puede_despachar),
+      dashboard: Boolean(f.puede_dashboard),,
     },
   }))
 }

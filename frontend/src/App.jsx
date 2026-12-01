@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Header from './components/Header.jsx'
+import MenuLateral from './components/MenuLateral.jsx'
 import Footer from './components/Footer.jsx'
 import Login from './pages/Login.jsx'
+import Dashboard from './pages/Dashboard.jsx'
 import Productos from './pages/Productos.jsx'
 import Movimientos from './pages/Movimientos.jsx'
 import Historial from './pages/Historial.jsx'
@@ -21,7 +23,7 @@ import {
 import { estadoConexion } from './services/offline/conexion.js'
 import { sincronizar } from './services/offline/sincronizar.js'
 
-// VERSIÓN 2: App es el "cerebro" de la página. Decide:
+// App es el "cerebro" de la página. Decide:
 //  1) ¿Hay sesión?  No -> pantalla de login.  Sí -> el sistema.
 //  2) ¿Qué inventario (empresa) se está viendo?
 //  3) ¿Qué puede hacer el usuario en ese inventario? (sus permisos)
@@ -47,11 +49,25 @@ function App() {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
 
-  
   // Botón "Actualizar": hora de la última vez que se trajeron datos del
   // servidor y si se está actualizando ahora mismo
   const [actualizadoEn, setActualizadoEn] = useState(null)
   const [actualizando, setActualizando] = useState(false)
+
+  // Menú lateral:
+  //  - menuContraido: en computador, si se ve solo con íconos. Se guarda
+  //    en el navegador para que quede como la persona lo dejó.
+  //  - menuAbierto: en celular, si está abierto encima de la página
+  const [menuContraido, setMenuContraido] = useState(
+    () => localStorage.getItem('menuContraido') === 'si'
+  )
+  const [menuAbierto, setMenuAbierto] = useState(false)
+
+  function contraerMenu() {
+    const nuevo = !menuContraido
+    setMenuContraido(nuevo)
+    localStorage.setItem('menuContraido', nuevo ? 'si' : 'no')
+  }
 
   // Cuenta las cargas pedidas. Si la persona cambia de empresa rápido,
   // puede llegar tarde la respuesta de la empresa anterior: con este
@@ -134,7 +150,7 @@ function App() {
       })
   }, [])
 
-    // Cuando termina una sincronización (la app sin internet envió sus
+  // Cuando termina una sincronización (la app sin internet envió sus
   // cambios), se vuelve a pedir todo para ver el estado real del servidor
   useEffect(() => {
     function alSincronizar() {
@@ -156,7 +172,7 @@ function App() {
     cargarDatos()
   }, [inventarioId, cargarDatos])
 
-  // El selector de empresas del header llama a esto
+  // El selector de empresas del menú llama a esto
   function cambiarInventario(id) {
     if (id === inventarioId) return
     elegirInventario(id)
@@ -167,9 +183,9 @@ function App() {
     setInventarioId(id)
   }
 
-    // Vuelve a preguntar "quién soy" SIN cambiar de pantalla. Lo usa la
+  // Vuelve a preguntar "quién soy" SIN cambiar de pantalla. Lo usa la
   // pantalla Empresas: si se crea, renombra o borra una empresa, el
-  // selector del header debe enterarse. Si la empresa que se estaba viendo
+  // selector del menú debe enterarse. Si la empresa que se estaba viendo
   // ya no existe, pasa a la primera de la lista.
   async function refrescarUsuario() {
     const datos = await obtenerUsuarioActual()
@@ -185,7 +201,7 @@ function App() {
     }
   }
 
-    // Botón "Actualizar" del header: trae lo último del servidor SIN
+  // Botón "Actualizar" del menú: trae lo último del servidor SIN
   // recargar la página ni cambiar de pantalla.
   //  1) primero envía los cambios pendientes (si había), para no perderlos
   //  2) vuelve a preguntar "quién soy" (empresas y permisos pueden cambiar)
@@ -249,12 +265,12 @@ function App() {
   }
 
   // 3) Con sesión. Permisos del usuario en el inventario elegido:
-  //    { ver, crear, editar, eliminar, ingresar, despachar } (true/false)
+  //    { ver, crear, editar, eliminar, ingresar, despachar, dashboard }
   const inventario = usuario.inventarios.find((inv) => inv.id === inventarioId)
   const permisos = inventario?.permisos
   const puedeMover = Boolean(permisos?.ingresar || permisos?.despachar)
 
-    // Contenido del inventario elegido (inventario, movimientos, historial)
+  // Contenido del inventario elegido (dashboard, inventario, movimientos, historial)
   let contenidoInventario
   if (!inventario) {
     contenidoInventario = (
@@ -280,8 +296,14 @@ function App() {
     // (se cierran formularios abiertos, búsquedas, etc.)
     contenidoInventario = (
       <Routes>
+        {/* "/" es la pantalla de inicio: el Dashboard si tiene ese
+            permiso; si no, lo manda al inventario */}
         <Route
           path="/"
+          element={permisos.dashboard ? <Dashboard key={inventarioId} /> : <Navigate to="/inventario" replace />}
+        />
+        <Route
+          path="/inventario"
           element={
             <Productos
               key={inventarioId}
@@ -304,7 +326,7 @@ function App() {
                 permisos={permisos}
               />
             ) : (
-              <Navigate to="/" replace />
+              <Navigate to="/inventario" replace />
             )
           }
         />
@@ -319,7 +341,7 @@ function App() {
             />
           }
         />
-        {/* Cualquier otra dirección vuelve al inventario */}
+        {/* Cualquier otra dirección vuelve al inicio */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     )
@@ -338,22 +360,42 @@ function App() {
     </Routes>
   )
 
+  // Versión 3: el menú va a la izquierda y todo lo demás (header,
+  // contenido y footer) en una columna a la derecha.
   return (
-    <div className="app">
-      <Header
+    <div className="app app--con-menu">
+      <MenuLateral
         usuario={usuario}
         inventarioId={inventarioId}
-        onCambiarInventario={cambiarInventario}
-        puedeMover={puedeMover}
+        onCambiarInventario={(id) => {
+          cambiarInventario(id)
+          setMenuAbierto(false)
+        }}
+        permisos={permisos}
+        contraido={menuContraido}
+        onContraer={contraerMenu}
+        abierto={menuAbierto}
+        onCerrar={() => setMenuAbierto(false)}
         onSalir={() => salir()}
         actualizadoEn={actualizadoEn}
         actualizando={actualizando}
         onActualizar={actualizar}
       />
 
-      <main className="contenido">{contenido}</main>
+      {/* Fondo oscuro detrás del menú abierto en celular: al tocarlo se cierra */}
+      {menuAbierto && <div className="menu__fondo" onClick={() => setMenuAbierto(false)} />}
 
-      <Footer />
+      <div className="app__columna">
+        <Header
+          usuario={usuario}
+          empresa={inventario?.nombre}
+          onAbrirMenu={() => setMenuAbierto(true)}
+        />
+
+        <main className="contenido">{contenido}</main>
+
+        <Footer />
+      </div>
     </div>
   )
 }

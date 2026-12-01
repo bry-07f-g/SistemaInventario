@@ -34,6 +34,12 @@ export const PERMISOS = [
     nombre: 'Despachar',
     explicacion: 'Entregar unidades: se restan del stock y quedan en el historial (salidas).',
   },
+    {
+    clave: 'dashboard',
+    nombre: 'Dashboard',
+    explicacion:
+      'Ver la pantalla de inicio con gráficas de entradas, salidas e ingresos de esta empresa.',
+  },
 ]
 
 // Permisos vacíos: { ver: false, crear: false, ... }

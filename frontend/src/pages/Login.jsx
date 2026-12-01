@@ -89,7 +89,7 @@ function Login({ onEntrar, aviso }) {
         </small>
 
         {/* Instalar el programa de escritorio (solo en la web, en computador) */}
-        <BotonDescarga className="login__descarga" />
+        <BotonDescarga className="boton boton--descarga login__descarga" />
       </form>
     </div>
   )

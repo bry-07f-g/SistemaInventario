@@ -1441,3 +1441,307 @@ input[type="file"]::file-selector-button:hover {
     transform: rotate(360deg);
   }
 }
+
+/* ===================================================================
+   VERSIÓN 3: MENÚ LATERAL
+   Va al FINAL del archivo a propósito: lo que está más abajo gana, así
+   estas reglas reemplazan las del header viejo sin borrar nada.
+   =================================================================== */
+
+/* Ancho del menú abierto y contraído (se usan en varias reglas) */
+:root {
+  --menu-ancho: 272px;
+  --menu-ancho-contraido: 72px;
+}
+
+/* La app ahora es una fila: menú a la izquierda, columna a la derecha */
+.app--con-menu {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+/* La columna derecha (header + contenido + footer) ocupa lo que sobra.
+   min-width: 0 evita que una tabla ancha la empuje fuera de la pantalla */
+.app__columna {
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ----- El menú ----- */
+.menu {
+  position: sticky; /* se queda quieto al bajar por la página */
+  top: 0;
+  height: 100vh;
+  width: var(--menu-ancho);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 12px;
+  background: var(--color-fondo-pagina);
+  border-right: 3px solid var(--color-principal);
+  overflow-y: auto; /* si la pantalla es bajita, el menú se desplaza */
+  transition: width 0.2s;
+}
+
+.menu--contraido {
+  width: var(--menu-ancho-contraido);
+}
+
+.menu__arriba {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* El selector de empresa ocupa todo el ancho del menú */
+.menu .selector-inventario {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: none;
+  flex: none;
+  gap: 4px;
+}
+
+.menu .selector-inventario__unico {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* Botones cuadrados de arriba (contraer y cerrar) */
+.menu__contraer,
+.menu__cerrar {
+  align-self: flex-end;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-principal);
+  border-radius: var(--radio);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+.menu--contraido .menu__contraer {
+  align-self: center;
+}
+
+/* La ✕ solo existe en celular (ver más abajo) */
+.menu__cerrar {
+  display: none;
+  font-size: 1rem;
+}
+
+/* ----- Módulos ----- */
+.menu__nav {
+  flex: 1; /* empuja los botones de abajo hasta el fondo */
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Cada módulo y cada botón de abajo: ícono + texto en una fila */
+.menu__enlace,
+.menu__accion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid transparent;
+  border-radius: var(--radio);
+  background: none;
+  color: var(--color-texto);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.menu__enlace:hover,
+.menu__accion:hover:not(:disabled) {
+  background: var(--color-principal-suave);
+}
+
+/* "active" lo pone NavLink en el módulo de la página actual */
+.menu__enlace.active {
+  background: var(--color-principal);
+  color: #fff;
+}
+
+/* Contraído: solo el ícono, centrado */
+.menu--contraido .menu__enlace,
+.menu--contraido .menu__accion {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+/* Tamaño de los íconos */
+.icono {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* ----- Abajo: actualizar, descargar, salir ----- */
+.menu__abajo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 2px solid var(--color-principal-suave);
+}
+
+/* "Actualizado hace 2 min" va encima del botón */
+.menu .actualizar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.menu .actualizar__texto {
+  padding-left: 12px;
+}
+
+.menu__accion:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Los botones de abajo van un poco más pequeños y en una sola línea */
+.menu__abajo .menu__accion {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.menu__accion--salir {
+  color: var(--color-peligro);
+}
+
+/* Mientras actualiza, el ícono da vueltas (la animación "girar" ya existe) */
+.icono--girando {
+  animation: girar 0.8s linear infinite;
+}
+
+/* ----- Header nuevo (una sola fila) ----- */
+.header {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.header__saludo {
+  flex: 1;
+  min-width: 0;
+}
+
+.header__empresa {
+  padding: 4px 12px;
+  border: 2px solid var(--color-principal);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* El ☰ solo existe en celular */
+.header__menu {
+  display: none;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-principal);
+  border-radius: var(--radio);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+/* Fondo oscuro detrás del menú abierto en celular */
+.menu__fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+/* ----- Celular y tableta (hasta 900px) -----
+   El menú se esconde a la izquierda y aparece encima con el ☰ */
+@media (max-width: 900px) {
+  .menu,
+  .menu--contraido {
+    position: fixed;
+    left: 0;
+    z-index: 50;
+    width: min(var(--menu-ancho), 85vw);
+    transform: translateX(-105%); /* escondido fuera de la pantalla */
+    transition: transform 0.25s;
+  }
+
+  .menu--abierto {
+    transform: translateX(0);
+  }
+
+  /* En celular no se contrae: se muestra la ✕ para cerrar */
+  .menu__contraer {
+    display: none;
+  }
+
+  .menu__cerrar {
+    display: inline-flex;
+  }
+
+  .header__menu {
+    display: inline-flex;
+  }
+
+  .header {
+    padding: 12px 16px;
+  }
+
+  .header__saludo {
+    font-size: 1.1rem;
+  }
+
+  /* En pantallas chicas la empresa ya se ve en el menú */
+  .header__empresa {
+    display: none;
+  }
+}
+
+/* ----- Logo de Forage arriba del menú ----- */
+/* Fila: logo + nombre a la izquierda; el botón ‹ (o la ✕) a la derecha */
+.menu__marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu__logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.menu__nombre {
+  flex: 1; /* ocupa el espacio del medio y empuja el botón a la derecha */
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--color-principal);
+}
+
+/* Contraído no cabe todo en una fila: logo arriba, botón › debajo */
+.menu--contraido .menu__marca {
+  flex-direction: column;
+}

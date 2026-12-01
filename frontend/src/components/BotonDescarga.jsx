@@ -1,3 +1,5 @@
+import Icono from './Icono.jsx'
+
 // Botón "Descargar para Windows": baja el instalador del programa de
 // escritorio (el .exe que crea la carpeta "escritorio").
 //
@@ -20,18 +22,21 @@ function esCelular() {
 }
 
 // Recibe por props:
-//  - className: clases extra para ubicarlo (header o login)
-function BotonDescarga({ className = '' }) {
+//  - className: clases para ubicarlo (menú o login)
+//  - compacto: true con el menú contraído (solo se ve el ícono)
+function BotonDescarga({ className = 'menu__accion', compacto = false }) {
   // En el programa ya está instalado, y en el celular no sirve
   if (dentroDelPrograma() || esCelular()) return null
 
   return (
     <a
-      className={`boton boton--descarga ${className}`}
+      className={className}
       href={URL_INSTALADOR}
+      aria-label="Descargar para Windows"
       title="Instala el programa en este computador para usarlo también sin internet"
     >
-      ⬇ Descargar para Windows
+      <Icono nombre="descargar" />
+      {!compacto && <span>Descargar para Windows</span>}
     </a>
   )
 }

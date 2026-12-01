@@ -14,6 +14,7 @@ import {
 } from '../services/api.js'
 import { estadoStock, filtrarPorNombre } from '../utils/inventario.js'
 import { errorDeCampo } from '../utils/validar.js'
+import { precioConEquivalente, vePrecios } from '../utils/dinero.js'
 
 // Cuántos objetos se ven por página (así la lista no necesita scroll)
 const POR_PAGINA = 4
@@ -22,7 +23,8 @@ const POR_PAGINA = 4
 //    Editar y Eliminar solo aparecen si tiene ese permiso. (Aunque alguien
 //    los "forzara", el backend igual lo rechazaría: la seguridad real está
 //    en el servidor; esto es para no mostrar botones que no sirven.)
-function Productos({ productos, recargar, permisos }) {
+//  - tasa: (v3) pesos por 1 dólar, para mostrar el precio en las dos monedas
+function Productos({ productos, recargar, permisos, tasa }) {
 
   // Guarda el id del producto cuyo detalle está abierto (null = ninguno).
   const [abiertoId, setAbiertoId] = useState(null)
@@ -168,6 +170,15 @@ async function confirmarEliminacion() {
                       nombre={producto.nombre}
                       busqueda={busqueda}
                     />
+                    {/* (v3) Precio por unidad, solo para quien puede verlo
+                        (a los demás el servidor ni siquiera lo manda) */}
+                    {vePrecios(producto) && (
+                      <span className="producto__precio">
+                        {producto.precio === null
+                          ? 'Sin precio'
+                          : `${precioConEquivalente(producto.precio, producto.moneda, tasa)} c/u`}
+                      </span>
+                    )}
                   </p>
 
                   {/* Etiqueta de cantidad. La clase cambia según el estado:
@@ -208,6 +219,7 @@ async function confirmarEliminacion() {
                 {editandoId === producto.id && (
                   <FormularioEditar
                     producto={producto}
+                    tasa={tasa}
                     onGuardar={guardarEdicion}
                     onCancelar={() => setEditandoId(null)}
                   />

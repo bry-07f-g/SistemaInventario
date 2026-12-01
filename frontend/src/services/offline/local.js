@@ -21,6 +21,7 @@ export const claves = {
   usuarios: 'admin:usuarios',
   detalleUsuario: (id) => `admin:usuario:${id}`,
   mapaIds: 'mapa-ids',
+  tasa: 'tasa-cambio', // (v3) última tasa de cambio conocida
   temporal: 'ultimo-id-temporal',
 }
 
@@ -71,7 +72,10 @@ function leerComoTexto(archivo) {
 }
 
 // Movimiento "de mentiras" para el historial local
-function movimientoLocal(accion, usuario, producto, tipo, cantidad, datos) {
+// (v3) Igual que el servidor, el movimiento guarda una "foto" del precio
+// del objeto y de la tasa de ese momento.
+async function movimientoLocal(accion, usuario, producto, tipo, cantidad, datos) {
+  const tasa = await leerCache(claves.tasa)
   return {
     id: accion.idTemporal,
     producto_id: producto.id,
@@ -82,10 +86,22 @@ function movimientoLocal(accion, usuario, producto, tipo, cantidad, datos) {
     recibio: datos.recibio,
     observacion: datos.observacion || null,
     usuario_nombre: usuario?.nombre ?? null,
+    precio: producto.precio ?? null,
+    moneda: producto.moneda ?? null,
+    tasa: producto.precio != null ? (tasa?.copPorUsd ?? null) : null,
     estado: 'aplicado',
     fecha: accion.fecha,
     sin_sincronizar: true, // marca para mostrar "pendiente de enviar"
   }
+}
+
+// (v3) Precio y moneda que vienen en los datos de un formulario. Si no
+// vienen (o vienen vacíos), se dejan los de "anterior".
+function precioDe(datos, anterior) {
+  if (datos.precio === undefined || datos.precio === null || String(datos.precio).trim() === '') {
+    return { precio: anterior.precio ?? null, moneda: anterior.moneda ?? null }
+  }
+  return { precio: Number(String(datos.precio).replace(',', '.')), moneda: datos.moneda }
 }
 
 // ---------------------------------------------------------------------
@@ -110,6 +126,8 @@ export async function aplicarLocal(accion, usuario) {
       cantidad: Number(datos.cantidad),
       cantidad_minima: Number(datos.cantidad_minima || 0),
       imagen: datos.imagen ? await leerComoTexto(datos.imagen) : null,
+      // (v3) precio por unidad y su moneda (llegan como texto del formulario)
+      ...precioDe(datos, { precio: null, moneda: null }),
       version_datos: 0,
       uuid_cliente: accion.uuid,
     }
@@ -117,7 +135,7 @@ export async function aplicarLocal(accion, usuario) {
     const idMovimiento = await idTemporal()
     await guardarCache(claves.productos(inventarioId), [...productos, producto])
     await guardarCache(claves.movimientos(inventarioId), [
-      movimientoLocal({ ...accion, idTemporal: idMovimiento }, usuario, producto, 'entrada', producto.cantidad, datos),
+      await movimientoLocal({ ...accion, idTemporal: idMovimiento }, usuario, producto, 'entrada', producto.cantidad, datos),
       ...movimientos,
     ])
     return producto
@@ -142,6 +160,8 @@ export async function aplicarLocal(accion, usuario) {
           ? producto.cantidad_minima
           : Number(datos.cantidad_minima),
       imagen: datos.imagen ? await leerComoTexto(datos.imagen) : producto.imagen,
+      // (v3) si no se mandó precio, se queda el que tenía
+      ...precioDe(datos, producto),
       // Igual que el servidor: cada edición sube la versión
       version_datos: producto.version_datos + 1,
     }
@@ -189,6 +209,8 @@ export async function aplicarLocal(accion, usuario) {
     const actualizado = {
       ...producto,
       cantidad: producto.cantidad + (datos.tipo === 'entrada' ? cantidad : -cantidad),
+      // (v3) una entrada puede traer un precio nuevo para el objeto
+      ...(datos.tipo === 'entrada' ? precioDe(datos, producto) : {}),
     }
     accion.idTemporal = await idTemporal()
     accion.descripcion = `${datos.tipo === 'entrada' ? 'Ingresar' : 'Despachar'} ${cantidad} de "${producto.nombre}"`
@@ -197,10 +219,20 @@ export async function aplicarLocal(accion, usuario) {
       productos.map((p) => (p.id === producto.id ? actualizado : p)),
     )
     const movimientos = await lista(claves.movimientos(inventarioId))
-    const movimiento = movimientoLocal(accion, usuario, producto, datos.tipo, cantidad, datos)
+    // La foto del precio usa el precio ACTUAL (el nuevo, si se cambió)
+    const movimiento = await movimientoLocal(accion, usuario, actualizado, datos.tipo, cantidad, datos)
     await guardarCache(claves.movimientos(inventarioId), [movimiento, ...movimientos])
     // Mismo formato que la respuesta del servidor
-    return { movimiento, producto: { id: actualizado.id, nombre: actualizado.nombre, cantidad: actualizado.cantidad } }
+    return {
+      movimiento,
+      producto: {
+        id: actualizado.id,
+        nombre: actualizado.nombre,
+        cantidad: actualizado.cantidad,
+        precio: actualizado.precio ?? null,
+        moneda: actualizado.moneda ?? null,
+      },
+    }
   }
 
   // ----- Empresas (solo super administrador) -----
@@ -314,7 +346,7 @@ export async function aplicarLocal(accion, usuario) {
 }
 
 function todosLosPermisos() {
-  return { ver: true, crear: true, editar: true, eliminar: true, ingresar: true, despachar: true }
+  return { ver: true, crear: true, editar: true, eliminar: true, ingresar: true, despachar: true, dashboard: true }
 }
 
 // Cambia la lista de empresas del usuario guardado (el selector del

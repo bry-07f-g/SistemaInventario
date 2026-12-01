@@ -145,6 +145,23 @@ export function listarMovimientos() {
   return leerConRespaldo(claves.movimientos(id), () => servidor.movimientos(id))
 }
 
+// (v3) Tasa de cambio de hoy { copPorUsd, fuente, actualizadaEn }.
+// NUNCA falla: si no hay internet o el servicio no responde, devuelve la
+// última guardada en el equipo, o null si nunca se ha podido consultar
+// (entonces solo se muestran los precios en su moneda original).
+export async function obtenerTasa() {
+  if (estadoConexion().enLinea) {
+    try {
+      const tasa = await servidor.tasa()
+      await guardarCache(claves.tasa, tasa)
+      return tasa
+    } catch {
+      // seguimos abajo con la guardada
+    }
+  }
+  return (await leerCache(claves.tasa)) ?? null
+}
+
 export function listarInventarios() {
   return leerConRespaldo(claves.inventarios, () => servidor.inventarios())
 }

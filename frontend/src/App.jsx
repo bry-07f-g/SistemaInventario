@@ -18,6 +18,7 @@ import {
   inventarioGuardado,
   listarMovimientos,
   listarProductos,
+  obtenerTasa,
   obtenerUsuarioActual,
 } from './services/api.js'
 import { estadoConexion } from './services/offline/conexion.js'
@@ -53,6 +54,10 @@ function App() {
   // servidor y si se está actualizando ahora mismo
   const [actualizadoEn, setActualizadoEn] = useState(null)
   const [actualizando, setActualizando] = useState(false)
+
+  // (v3) Tasa de cambio de hoy { copPorUsd, ... } o null si no se sabe.
+  // Sirve para mostrar cada precio también en la otra moneda.
+  const [tasa, setTasa] = useState(null)
 
   // Menú lateral:
   //  - menuContraido: en computador, si se ve solo con íconos. Se guarda
@@ -166,6 +171,13 @@ function App() {
     return () => window.removeEventListener('inventario:sincronizado', alSincronizar)
   }, [entrar, cargarDatos])
 
+  // (v3) Al entrar se consulta la tasa de cambio (una vez; el botón
+  // Actualizar la vuelve a pedir). obtenerTasa nunca falla.
+  useEffect(() => {
+    if (!usuario) return
+    obtenerTasa().then(setTasa)
+  }, [usuario])
+
   // Cada vez que cambia el inventario elegido, se cargan sus datos
   useEffect(() => {
     if (inventarioId === null) return
@@ -213,6 +225,7 @@ function App() {
       await sincronizar()
       await refrescarUsuario()
       await cargarDatos()
+      setTasa(await obtenerTasa())
       window.dispatchEvent(new CustomEvent('inventario:actualizar'))
     } catch (fallo) {
       setError(fallo.message)
@@ -269,6 +282,8 @@ function App() {
   const inventario = usuario.inventarios.find((inv) => inv.id === inventarioId)
   const permisos = inventario?.permisos
   const puedeMover = Boolean(permisos?.ingresar || permisos?.despachar)
+  // (v3) Pesos por 1 dólar (o null): es lo que usan las páginas
+  const copPorUsd = tasa?.copPorUsd ?? null
 
   // Contenido del inventario elegido (dashboard, inventario, movimientos, historial)
   let contenidoInventario
@@ -300,7 +315,13 @@ function App() {
             permiso; si no, lo manda al inventario */}
         <Route
           path="/"
-          element={permisos.dashboard ? <Dashboard key={inventarioId} /> : <Navigate to="/inventario" replace />}
+          element={
+            permisos.dashboard ? (
+              <Dashboard key={inventarioId} movimientos={movimientos} tasa={copPorUsd} />
+            ) : (
+              <Navigate to="/inventario" replace />
+            )
+          }
         />
         <Route
           path="/inventario"
@@ -310,6 +331,7 @@ function App() {
               productos={productos}
               recargar={cargarDatos}
               permisos={permisos}
+              tasa={copPorUsd}
             />
           }
         />
@@ -324,6 +346,7 @@ function App() {
                 productos={productos}
                 recargar={cargarDatos}
                 permisos={permisos}
+              tasa={copPorUsd}
               />
             ) : (
               <Navigate to="/inventario" replace />
@@ -338,6 +361,7 @@ function App() {
               movimientos={movimientos}
               permisos={permisos}
               recargar={cargarDatos}
+              tasa={copPorUsd}
             />
           }
         />

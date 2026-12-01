@@ -16,7 +16,7 @@ const POR_PAGINA = 10
 //  - movimientos: historial del inventario elegido
 //  - permisos: lo que el usuario puede hacer en este inventario
 //  - recargar: vuelve a pedir objetos e historial al servidor
-function Historial({ movimientos, permisos, recargar }) {
+function Historial({ movimientos, permisos, recargar, tasa }) {
   // ¿Hay internet? (el mismo estado que usa el indicador de abajo)
   const { enLinea } = useSyncExternalStore(suscribir, estadoConexion)
 
@@ -95,6 +95,7 @@ function Historial({ movimientos, permisos, recargar }) {
 
       <HistorialMovimientos
         movimientos={paginacion.visibles}
+        tasa={tasa}
         // Las acciones solo se muestran a quien puede despachar
         acciones={
           puedeDespachar

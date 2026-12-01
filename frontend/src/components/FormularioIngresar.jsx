@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import Campo from './Campo.jsx'
+import CampoPrecio from './CampoPrecio.jsx'
 import SelectorObjeto from './SelectorObjeto.jsx'
 import { useErrores } from '../hooks/useErrores.js'
 import { entero, obligatorio } from '../utils/validar.js'
+import { precioConEquivalente, validarPrecio } from '../utils/dinero.js'
 
 // Estado inicial del formulario: todos los campos vacíos.
 const formularioVacio = {
@@ -11,6 +13,8 @@ const formularioVacio = {
   descripcion: '',
   cantidad: '',
   cantidadMinima: '', // cantidad a partir de la cual se marca "próximo a agotar"
+  precio: '', // (v3) precio por UNIDAD, tal como lo escribe la persona
+  moneda: 'COP', // (v3) moneda de ese precio: 'COP' o 'USD'
   entrego: '',
   recibio: '',
   observacion: '',
@@ -24,7 +28,8 @@ const formularioVacio = {
 //    nombre repetido) o false si es un error general.
 //  - puedeCrear: si el usuario tiene permiso de CREAR objetos. Si no, solo
 //    puede sumar unidades a objetos que ya existen.
-function FormularioIngresar({ productos, onRegistrar, puedeCrear = true }) {
+//  - tasa: (v3) pesos por 1 dólar, para mostrar la conversión del precio
+function FormularioIngresar({ productos, onRegistrar, puedeCrear = true, tasa = null }) {
   // ¿Objeto 'nuevo' o uno 'existente'? Sin permiso de crear, solo existente.
   const [tipoObjeto, setTipoObjeto] = useState(puedeCrear ? 'nuevo' : 'existente')
 
@@ -43,6 +48,9 @@ function FormularioIngresar({ productos, onRegistrar, puedeCrear = true }) {
   const { errores, mostrar, quitar, formulario: refFormulario } = useErrores()
 
   const nuevo = tipoObjeto === 'nuevo'
+
+  // (v3) Objeto existente elegido (para mostrar su precio actual)
+  const elegido = productos.find((p) => String(p.id) === String(formulario.productoId))
 
   // Al cambiar entre nuevo/existente, el campo de imagen aparece o
   // desaparece, así que también olvidamos la imagen elegida y los errores.
@@ -85,6 +93,9 @@ function FormularioIngresar({ productos, onRegistrar, puedeCrear = true }) {
         nuevo && formulario.cantidadMinima !== ''
           ? entero(formulario.cantidadMinima, 0, 'La cantidad mínima debe ser un número entero de 0 o más.')
           : null,
+      // (v3) Objeto nuevo: el precio es obligatorio. Existente: opcional
+      // (vacío = se mantiene el precio que ya tiene).
+      precio: validarPrecio(formulario.precio, nuevo),
       entrego: obligatorio(formulario.entrego, 'Escribe quién entregó.'),
       recibio: obligatorio(formulario.recibio, 'Escribe quién recibió.'),
     }
@@ -165,7 +176,9 @@ function FormularioIngresar({ productos, onRegistrar, puedeCrear = true }) {
           productos={productos}
           valor={formulario.productoId}
           onElegir={(id) => {
-            setFormulario({ ...formulario, productoId: id })
+            // (v3) La moneda empieza en la del precio actual del objeto
+            const objeto = productos.find((p) => String(p.id) === String(id))
+            setFormulario({ ...formulario, productoId: id, moneda: objeto?.moneda || formulario.moneda })
             if (id) quitar('productoId')
           }}
           error={errores.productoId}
@@ -183,22 +196,37 @@ function FormularioIngresar({ productos, onRegistrar, puedeCrear = true }) {
         />
       </Campo>
 
-      {/* Solo al crear un objeto nuevo: descripción y cantidad mínima */}
+      {/* (v3) Precio por unidad. Nuevo: obligatorio. Existente: se ve el
+          precio actual y se puede cambiar (opcional). */}
+      <CampoPrecio
+        etiqueta={nuevo ? 'Precio por unidad' : 'Precio nuevo por unidad (opcional)'}
+        precio={formulario.precio}
+        moneda={formulario.moneda}
+        onCambiar={({ precio, moneda }) => {
+          setFormulario({ ...formulario, precio, moneda })
+          quitar('precio')
+        }}
+        tasa={tasa}
+        error={errores.precio}
+        completo={!nuevo}
+        ayuda={
+          nuevo
+            ? ''
+            : !elegido
+              ? 'Elige un objeto para ver su precio actual.'
+              : elegido.precio === null || elegido.precio === undefined
+                ? 'Este objeto todavía no tiene precio. Déjalo vacío para seguir sin precio.'
+                : `Precio actual: ${precioConEquivalente(elegido.precio, elegido.moneda, tasa)}. Déjalo vacío para mantenerlo.`
+        }
+      />
+
+      {/* Solo al crear un objeto nuevo: cantidad mínima y descripción */}
       {nuevo && (
         <>
-          <Campo etiqueta="Descripción (opcional)">
-            <textarea
-              name="descripcion"
-              value={formulario.descripcion}
-              onChange={cambiarCampo}
-              rows={2}
-            />
-          </Campo>
-
           <Campo
             etiqueta="Cantidad mínima (opcional)"
             error={errores.cantidadMinima}
-            ayuda='Con esta cantidad o menos se marca "próximo a agotar". Vacío = sin aviso.'
+            ayuda='Al llegar a esta cantidad se marca "próximo a agotar".'
           >
             <input
               type="number"
@@ -207,6 +235,17 @@ function FormularioIngresar({ productos, onRegistrar, puedeCrear = true }) {
               onChange={cambiarCampo}
               min="0"
               step="1"
+            />
+          </Campo>
+
+          <Campo etiqueta="Descripción (opcional)" completo>
+            <textarea
+              name="descripcion"
+              value={formulario.descripcion}
+              onChange={cambiarCampo}
+              // (v3) una línea: así el formulario sigue cabiendo sin scroll
+              // aunque ahora tenga el precio. Se puede estirar si hace falta.
+              rows={1}
             />
           </Campo>
         </>

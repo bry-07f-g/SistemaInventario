@@ -39,7 +39,10 @@ const almacenamientoLocal = multer.diskStorage({
 
 const multerImagen = multer({
   storage: usaNube() ? multer.memoryStorage() : almacenamientoLocal,
-  limits: { fileSize: TAMANO_MAXIMO, files: 1, fields: 10 },
+  // fields: cuántos campos de texto acepta como máximo. La versión 3
+  // agregó precio y moneda: crear un objeto desde la cola sin internet ya
+  // manda 11 campos (antes el límite era 10 y fallaba). 20 deja margen.
+  limits: { fileSize: TAMANO_MAXIMO, files: 1, fields: 20 },
   // Se ejecuta antes de guardar: aquí rechazamos lo que no sea imagen
   fileFilter: (req, archivo, siguiente) => {
     if (!EXTENSIONES[archivo.mimetype]) {

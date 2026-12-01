@@ -215,4 +215,6 @@ export const servidor = {
   usuarios: () => pedir('/api/usuarios'),
   usuario: (id) => pedir(`/api/usuarios/${id}`),
   salud: () => pedir('/api/salud'),
+  // (v3) Tasa de cambio de hoy: cuántos pesos vale 1 dólar
+  tasa: () => pedir('/api/tasa'),
 }

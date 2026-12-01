@@ -7,7 +7,10 @@
 //  - acciones: (opcional) para los despachos PENDIENTES. Si viene, se
 //    agrega la columna "Acciones" con "Confirmar envío" y "Cancelar".
 //    { deshabilitado, procesandoId, onConfirmar(m), onCancelar(m) }
-function HistorialMovimientos({ movimientos, acciones = null }) {
+import { precioConEquivalente, vePrecios } from '../utils/dinero.js'
+//  - tasa: (v3) pesos por 1 dólar de HOY, solo para mostrar el equivalente
+//    cuando el movimiento no guardó su propia tasa
+function HistorialMovimientos({ movimientos, acciones = null, tasa = null }) {
   // La columna solo aparece si hay algún pendiente y se pueden resolver
   const conAcciones = acciones !== null && movimientos.some((m) => m.estado === 'pendiente')
 
@@ -70,7 +73,17 @@ function HistorialMovimientos({ movimientos, acciones = null }) {
                       <span className="texto-suave"> (eliminado)</span>
                     )}
                   </td>
-                  <td>{m.cantidad}</td>
+                  <td>
+                    {m.cantidad}
+                    {/* (v3) Valor del movimiento con el precio de ESE momento
+                        (la "foto" que guardó). Quien no puede ver precios
+                        no recibe el campo, y los viejos no lo tienen. */}
+                    {vePrecios(m) && m.precio !== null && (
+                      <small className="historial__valor">
+                        {precioConEquivalente(m.cantidad * m.precio, m.moneda, m.tasa ?? tasa)}
+                      </small>
+                    )}
+                  </td>
                   <td>{m.entrego}</td>
                   <td>{m.recibio}</td>
                   <td>{m.observacion || '—'}</td>

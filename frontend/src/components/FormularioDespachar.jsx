@@ -3,6 +3,7 @@ import Campo from './Campo.jsx'
 import SelectorObjeto from './SelectorObjeto.jsx'
 import { useErrores } from '../hooks/useErrores.js'
 import { entero, obligatorio } from '../utils/validar.js'
+import { precioConEquivalente } from '../utils/dinero.js'
 
 // Estado inicial del formulario: todos los campos vacíos.
 const formularioVacio = {
@@ -19,7 +20,8 @@ const formularioVacio = {
 //    asíncrona y devuelve: true si salió bien, un objeto { campo: mensaje }
 //    si el error es de un campo (por ejemplo, no alcanzan las unidades) o
 //    false si es un error general.
-function FormularioDespachar({ productos, onRegistrar }) {
+//  - tasa: (v3) pesos por 1 dólar, para mostrar el valor en las dos monedas
+function FormularioDespachar({ productos, onRegistrar, tasa = null }) {
   const [formulario, setFormulario] = useState(formularioVacio)
 
   // true mientras esperamos la respuesta del servidor. Sirve para desactivar
@@ -32,6 +34,15 @@ function FormularioDespachar({ productos, onRegistrar }) {
   // El objeto elegido en la lista (undefined si todavía no se eligió ninguno).
   // find busca el primer producto cuyo id coincide.
   const productoElegido = productos.find((p) => p.id === Number(formulario.productoId))
+
+  // (v3) Precio del objeto elegido y valor de lo que se va a despachar.
+  // Solo si el objeto tiene precio (y la persona puede verlo).
+  const tienePrecio = productoElegido?.precio !== null && productoElegido?.precio !== undefined
+  const unidades = Number(formulario.cantidad)
+  const valorDespacho =
+    tienePrecio && Number.isInteger(unidades) && unidades > 0
+      ? `Valor del despacho: ${precioConEquivalente(unidades * productoElegido.precio, productoElegido.moneda, tasa)}`
+      : null
 
   // Un solo manejador para todos los campos (usa el "name" de cada uno)
   function cambiarCampo(evento) {
@@ -88,10 +99,18 @@ function FormularioDespachar({ productos, onRegistrar }) {
         bloquearAgotados
         error={errores.productoId}
         // Ayuda: cuántas unidades hay del objeto elegido
-        ayuda={productoElegido ? `Disponibles: ${productoElegido.cantidad}` : null}
+        // (v3) y su precio por unidad, si tiene
+        ayuda={
+          productoElegido
+            ? `Disponibles: ${productoElegido.cantidad}` +
+              (tienePrecio
+                ? ` · Precio por unidad: ${precioConEquivalente(productoElegido.precio, productoElegido.moneda, tasa)}`
+                : '')
+            : null
+        }
       />
 
-      <Campo etiqueta="Cantidad a despachar" error={errores.cantidad}>
+      <Campo etiqueta="Cantidad a despachar" error={errores.cantidad} ayuda={valorDespacho}>
         <input
           type="number"
           name="cantidad"

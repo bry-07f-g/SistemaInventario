@@ -3,6 +3,7 @@ import FormularioIngresar from '../components/FormularioIngresar.jsx'
 import FormularioDespachar from '../components/FormularioDespachar.jsx'
 import { crearProducto, registrarMovimiento } from '../services/api.js'
 import { errorDeCampo } from '../utils/validar.js'
+import { leerPrecio } from '../utils/dinero.js'
 
 // Esta página es el "coordinador": decide qué formulario mostrar y le habla
 // al backend. Los formularios solo recogen lo que escribe la persona y se lo
@@ -10,10 +11,11 @@ import { errorDeCampo } from '../utils/validar.js'
 //  - productos: lista actual de objetos (viene del backend)
 //  - recargar: vuelve a pedir los datos al backend después de un cambio
 //  - permisos: qué puede hacer el usuario en este inventario
+//  - tasa: (v3) pesos por 1 dólar (o null), para mostrar conversiones
 //
 // VERSIÓN 2: solo aparecen las pestañas que el usuario tiene permitidas,
 // y el historial ahora tiene su propia página (botón "Historial").
-function Movimientos({ productos, recargar, permisos }) {
+function Movimientos({ productos, recargar, permisos, tasa }) {
   // Pestañas permitidas. App solo abre esta página si hay al menos una.
   const modos = []
   if (permisos.ingresar) modos.push('ingresar')
@@ -36,7 +38,6 @@ function Movimientos({ productos, recargar, permisos }) {
   // Devuelve true si salió bien y false si hubo un problema.
   // Es "async" porque hay que esperar la respuesta del servidor.
   async function registrarEntrada(datos) {
-
     // Borramos el mensaje anterior: así no se ve un "éxito" viejo mientras
     // se guarda el nuevo ingreso.
     setMensaje(null)
@@ -72,6 +73,9 @@ function Movimientos({ productos, recargar, permisos }) {
         formulario.append('entrego', datos.entrego)
         formulario.append('recibio', datos.recibio)
         formulario.append('observacion', datos.observacion)
+        // (v3) Precio por unidad y su moneda (ya validados en el formulario)
+        formulario.append('precio', leerPrecio(datos.precio))
+        formulario.append('moneda', datos.moneda)
         // El campo debe llamarse "imagen": así lo espera el backend
         if (datos.archivo) formulario.append('imagen', datos.archivo)
 
@@ -88,6 +92,10 @@ function Movimientos({ productos, recargar, permisos }) {
           entrego: datos.entrego,
           recibio: datos.recibio,
           observacion: datos.observacion,
+          // (v3) Solo si escribió un precio nuevo: pasa a ser el precio actual
+          ...(datos.precio.trim() !== ''
+            ? { precio: leerPrecio(datos.precio), moneda: datos.moneda }
+            : {}),
         })
         nombre = resultado.producto.nombre
         total = resultado.producto.cantidad
@@ -115,7 +123,6 @@ function Movimientos({ productos, recargar, permisos }) {
   // La regla "No hay suficientes productos" la aplica el BACKEND: es la que
   // protege de verdad (por ejemplo, si otra persona despachó hace un momento).
   async function registrarSalida(datos) {
-
     // Igual que arriba: empezamos sin mensaje viejo en pantalla
     setMensaje(null)
 
@@ -146,7 +153,7 @@ function Movimientos({ productos, recargar, permisos }) {
     }
   }
 
-    return (
+  return (
     <section>
       <h2 className="pagina__titulo">
         {modos.length > 1 ? 'Ingresar o despachar' : modo === 'ingresar' ? 'Ingresar' : 'Despachar'}
@@ -186,11 +193,13 @@ function Movimientos({ productos, recargar, permisos }) {
           onRegistrar={registrarEntrada}
           // Crear un objeto nuevo exige crear E ingresar
           puedeCrear={permisos.crear}
+          tasa={tasa}
         />
       ) : (
         <FormularioDespachar
           productos={productos}
           onRegistrar={registrarSalida}
+          tasa={tasa}
         />
       )}
     </section>

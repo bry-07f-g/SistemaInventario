@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import Campo from './Campo.jsx'
+import CampoPrecio from './CampoPrecio.jsx'
+import { validarPrecio, vePrecios } from '../utils/dinero.js'
 import { urlImagen } from '../services/api.js'
 import { useErrores } from '../hooks/useErrores.js'
 import { entero, obligatorio } from '../utils/validar.js'
@@ -11,15 +13,26 @@ import { entero, obligatorio } from '../utils/validar.js'
 //    asíncrona y devuelve true si salió bien, { campo: mensaje } si el error
 //    es de un campo (nombre repetido) o false si es un error general.
 //  - onCancelar: función que cierra el formulario sin guardar nada.
+//  - tasa: (v3) pesos por 1 dólar, para mostrar la conversión del precio
 //
 // OJO: aquí NO se edita la cantidad. La cantidad solo cambia con
 // movimientos (ingresar / despachar), así el historial siempre cuadra.
-function FormularioEditar({ producto, onGuardar, onCancelar }) {
+function FormularioEditar({ producto, onGuardar, onCancelar, tasa = null }) {
   // Los campos empiezan con los valores actuales del objeto.
   // (useState solo usa el valor inicial la primera vez que se dibuja.)
   const [nombre, setNombre] = useState(producto.nombre)
   const [descripcion, setDescripcion] = useState(producto.descripcion || '')
   const [cantidadMinima, setCantidadMinima] = useState(String(producto.cantidad_minima))
+
+  // (v3) Precio por unidad. Solo se muestra si el servidor mandó el precio
+  // (quien puede editar sí lo recibe). Empieza con el precio actual.
+  const conPrecio = vePrecios(producto)
+  const [precio, setPrecio] = useState(
+    producto.precio === null || producto.precio === undefined ? '' : String(producto.precio).replace('.', ','),
+  )
+  const [moneda, setMoneda] = useState(producto.moneda || 'COP')
+  // Si ya tenía precio, no se puede dejar vacío (el precio no se borra)
+  const precioObligatorio = producto.precio !== null && producto.precio !== undefined
 
   // Imagen nueva (opcional) y su vista previa
   const [archivo, setArchivo] = useState(null)
@@ -49,6 +62,7 @@ function FormularioEditar({ producto, onGuardar, onCancelar }) {
         0,
         'La cantidad mínima debe ser un número entero de 0 o más.',
       ),
+      precio: conPrecio ? validarPrecio(precio, precioObligatorio) : null,
     })
     if (!valido) return
 
@@ -57,6 +71,11 @@ function FormularioEditar({ producto, onGuardar, onCancelar }) {
     datos.append('nombre', nombre)
     datos.append('descripcion', descripcion)
     datos.append('cantidad_minima', cantidadMinima)
+    // (v3) El precio solo se manda si hay uno escrito (con su moneda)
+    if (conPrecio && precio.trim() !== '') {
+      datos.append('precio', precio.trim().replace(',', '.'))
+      datos.append('moneda', moneda)
+    }
     // Solo se manda la imagen si se eligió una nueva;
     // si no, el backend deja la que ya tenía.
     if (archivo) datos.append('imagen', archivo)
@@ -107,6 +126,22 @@ function FormularioEditar({ producto, onGuardar, onCancelar }) {
           step="1"
         />
       </Campo>
+
+      {conPrecio && (
+        <CampoPrecio
+          etiqueta={precioObligatorio ? 'Precio por unidad' : 'Precio por unidad (opcional)'}
+          precio={precio}
+          moneda={moneda}
+          onCambiar={(nuevo) => {
+            setPrecio(nuevo.precio)
+            setMoneda(nuevo.moneda)
+            quitar('precio')
+          }}
+          tasa={tasa}
+          error={errores.precio}
+          ayuda={precioObligatorio ? '' : 'Este objeto todavía no tiene precio.'}
+        />
+      )}
 
       <Campo etiqueta="Descripción (opcional)">
         <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={2} />

@@ -2,7 +2,7 @@
 
 Sistema web de **gestión de inventario para varias empresas**. Cada empresa tiene su propio inventario; los usuarios inician sesión y solo ven y hacen lo que el super administrador les permite. Permite registrar objetos con su imagen, ver cuántas unidades hay, ingresar o despachar mercancía y consultar el historial de movimientos.
 
-**Versión 2.0** · Sitio publicado: <https://sistema-inventario-beta-ten.vercel.app>
+**Versión 3.0** · Sitio publicado: <https://sistema-inventario-beta-ten.vercel.app>
 
 ## Funciones
 
@@ -10,7 +10,7 @@ Sistema web de **gestión de inventario para varias empresas**. Cada empresa tie
 - **Varias empresas (inventarios):** cada objeto y cada movimiento pertenece a una empresa. Un selector con búsqueda en tiempo real permite cambiar de empresa.
 - **Roles y permisos:**
   - **Super administrador:** ve y hace todo, en todas las empresas. Gestiona usuarios y empresas. Se crea desde la configuración del servidor y nadie lo puede quitar desde la página.
-  - **Usuarios:** por cada empresa se eligen sus permisos: _ver, crear, editar, eliminar, ingresar, despachar_. Sin ningún permiso en una empresa, no la ven.
+  - **Usuarios:** por cada empresa se eligen sus permisos: _ver, crear, editar, eliminar, ingresar, despachar, dashboard_. Sin ningún permiso en una empresa, no la ven.
 - **Objetos:** nombre, cantidad, descripción, imagen y cantidad mínima. Crear, ver, editar y eliminar.
 - **Estados de stock:** _normal_ (verde), _próximo a agotar_ (amarillo, cantidad igual o menor a la mínima) y _agotado_ (rojo).
 - **Ingresar o despachar:** cada movimiento guarda quién entregó, quién recibió y qué usuario del sistema lo registró. No se puede despachar más de lo que hay.
@@ -18,6 +18,9 @@ Sistema web de **gestión de inventario para varias empresas**. Cada empresa tie
 - **Pantallas del super administrador:**
   - **Usuarios:** lista con buscador y resumen; crear, editar, desactivar, asignar contraseña nueva, eliminar y elegir permisos por empresa (con la explicación de cada permiso).
   - **Empresas:** crear, renombrar y eliminar (solo si están vacías).
+  - **Menú lateral:** selector de empresa arriba, módulos con íconos según los permisos y, abajo, Actualizar, Descargar para Windows y Cerrar sesión. Se contrae a solo íconos; en el celular se abre con ☰.
+- **Dashboard (pantalla de inicio):** unidades que entraron, unidades que salieron e ingresos generados, con filtro Hoy / Semana / Mes y en pesos o dólares. Funciona sin internet.
+- **Precios en dos monedas:** cada objeto tiene precio por unidad en COP o USD y se muestra también en la otra moneda con la tasa de cambio del día (se consulta sola). Cada movimiento guarda el precio de ese momento.
 
 ## Tecnologías
 
@@ -33,7 +36,7 @@ Sistema web de **gestión de inventario para varias empresas**. Cada empresa tie
 ```
 SistemaInventario/
 ├── backend/
-│   ├── database/        schema.sql, migracion_v2.sql, limpiar_historial.sql, reiniciar_todo.sql
+│   ├── database/        schema.sql, migracion_v2.sql, migracion_v2_1.sql, migracion_v3.sql, limpiar_historial.sql
 │   ├── src/
 │   │   ├── config/      conexión a MySQL
 │   │   ├── controllers/ lógica de sesión, productos, movimientos, inventarios y usuarios
@@ -66,6 +69,7 @@ SistemaInventario/
 
 - **Instalación nueva:** en Workbench ejecuta completo `backend/database/schema.sql`.
 - **Si ya tenías la versión 1 con datos:** ejecuta una sola vez `backend/database/migracion_v2.sql`. Todo lo que había pasa a una empresa llamada "Inventario 1".
+- **Si ya tenías la versión 2:** ejecuta una sola vez `backend/database/migracion_v3.sql` (precios, tasa de cambio y permiso Dashboard).
 
 ### 2. Backend
 

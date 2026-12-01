@@ -1,7 +1,7 @@
 {
   "name": "sistema-inventario-escritorio",
   "productName": "Sistema de Inventario",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "description": "Programa de escritorio del Sistema de Inventario (funciona sin internet)",
   "author": "Bryan Franco Gomez",
   "private": true,

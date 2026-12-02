@@ -1956,3 +1956,67 @@ input[type="file"]::file-selector-button:hover {
 .grafica__tabla .tabla {
   margin-top: 8px;
 }
+
+/* ===================================================================
+   DASHBOARD SIN SCROLL: tarjetas en columna a la derecha
+   =================================================================== */
+
+/* La tarjeta blanca se ensancha SOLO en el Dashboard.
+   :has() = "el .contenido que tiene dentro un .dashboard" */
+.contenido:has(.dashboard) {
+  max-width: 1500px;
+}
+
+/* Gráficas a la izquierda (todo lo que sobre) y totales a la derecha.
+   "stretch": la columna de totales mide lo mismo que la de gráficas */
+.dashboard__cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  grid-template-areas: "graficas tarjetas";
+  gap: 32px;
+  align-items: stretch;
+}
+
+/* Más aire entre una gráfica y la de abajo */
+.dashboard__graficas {
+  grid-area: graficas;
+  row-gap: 36px;
+  column-gap: 32px;
+}
+
+/* Las tarjetas, una debajo de otra y repartidas en todo el alto */
+.dashboard__tarjetas {
+  grid-area: tarjetas;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 0;
+}
+
+.dashboard__tarjetas .tarjeta-dato {
+  padding: 18px 20px;
+}
+
+.dashboard__filtros {
+  margin-bottom: 20px;
+}
+
+.dashboard__nota {
+  margin-top: 14px;
+}
+
+/* Pantallas medianas: los totales vuelven arriba, de a dos o cuatro */
+@media (max-width: 1100px) {
+  .dashboard__cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "tarjetas"
+      "graficas";
+  }
+
+  .dashboard__tarjetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}

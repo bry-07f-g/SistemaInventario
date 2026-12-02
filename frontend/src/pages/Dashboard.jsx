@@ -3,6 +3,9 @@ import GraficaBarras from '../components/GraficaBarras.jsx'
 import { PERIODOS, puedeVerIngresos, resumir } from '../utils/dashboard.js'
 import { formatoMoneda, MONEDAS } from '../utils/dinero.js'
 
+// Alto de cada gráfica: bajito para que el Dashboard quepa sin scroll
+const ALTO_GRAFICA = 195
+
 // Números enteros con punto de miles: 1.234
 const entero = new Intl.NumberFormat('es-CO')
 
@@ -75,69 +78,76 @@ function Dashboard({ movimientos, tasa }) {
         )}
       </div>
 
-      {/* ----- Totales del periodo ----- */}
-      <div className="dashboard__tarjetas">
-        <div className="tarjeta-dato">
-          <span className="tarjeta-dato__nombre">Unidades que entraron</span>
-          <strong className="tarjeta-dato__valor">{unidades(totales.entradas)}</strong>
-        </div>
-        <div className="tarjeta-dato">
-          <span className="tarjeta-dato__nombre">Unidades que salieron</span>
-          <strong className="tarjeta-dato__valor">{unidades(totales.salidas)}</strong>
-        </div>
-        {conIngresos && (
+      {/* Cuerpo: gráficas a la izquierda y totales a la derecha (en el
+          celular, los totales arriba). Así todo cabe sin scroll. */}
+      <div className="dashboard__cuerpo">
+        {/* ----- Totales del periodo ----- */}
+        <div className="dashboard__tarjetas">
           <div className="tarjeta-dato">
-            <span className="tarjeta-dato__nombre">Ingresos generados</span>
-            <strong className="tarjeta-dato__valor">{formatoMoneda(totales.ingresos, moneda)}</strong>
+            <span className="tarjeta-dato__nombre">Unidades que entraron</span>
+            <strong className="tarjeta-dato__valor">{unidades(totales.entradas)}</strong>
           </div>
-        )}
-        <div className="tarjeta-dato">
-          <span className="tarjeta-dato__nombre">Movimientos</span>
-          <strong className="tarjeta-dato__valor">{unidades(totales.movimientos)}</strong>
+          <div className="tarjeta-dato">
+            <span className="tarjeta-dato__nombre">Unidades que salieron</span>
+            <strong className="tarjeta-dato__valor">{unidades(totales.salidas)}</strong>
+          </div>
+          {conIngresos && (
+            <div className="tarjeta-dato">
+              <span className="tarjeta-dato__nombre">Ingresos generados</span>
+              <strong className="tarjeta-dato__valor">{formatoMoneda(totales.ingresos, moneda)}</strong>
+            </div>
+          )}
+          <div className="tarjeta-dato">
+            <span className="tarjeta-dato__nombre">Movimientos</span>
+            <strong className="tarjeta-dato__valor">{unidades(totales.movimientos)}</strong>
+          </div>
         </div>
-      </div>
 
-      {/* ----- Gráficas ----- */}
-      <div className="dashboard__graficas">
-        <GraficaBarras
-          titulo="Entradas (unidades)"
-          datos={serie('entradas')}
-          color="var(--color-exito)"
-          formato={unidades}
-          cadaCuanto={cadaCuanto}
-          enteros
-        />
-        <GraficaBarras
-          titulo="Salidas (unidades)"
-          datos={serie('salidas')}
-          color="var(--color-principal)"
-          formato={unidades}
-          cadaCuanto={cadaCuanto}
-          enteros
-        />
-        {conIngresos && (
-          <div className="dashboard__ancha">
-            <GraficaBarras
-              titulo={`Ingresos generados (${moneda})`}
-              datos={serie('ingresos')}
-              color="var(--color-texto)"
-              formato={dinero}
-              cadaCuanto={cadaCuanto}
-            />
-            {/* Avisos para que el total no engañe */}
-            {sinPrecio > 0 && (
-              <p className="texto-suave">
-                {sinPrecio} salida(s) de objetos sin precio no suman en los ingresos.
-              </p>
-            )}
-            {sinTasa > 0 && (
-              <p className="texto-suave">
-                {sinTasa} salida(s) no se pudieron convertir porque no hay tasa de cambio. Conéctate a
-                internet y pulsa Actualizar.
-              </p>
-            )}
-          </div>
-        )}
+        {/* ----- Gráficas ----- */}
+        <div className="dashboard__graficas">
+          <GraficaBarras
+            titulo="Entradas (unidades)"
+            datos={serie('entradas')}
+            color="var(--color-exito)"
+            formato={unidades}
+            cadaCuanto={cadaCuanto}
+            alto={ALTO_GRAFICA}
+            enteros
+          />
+          <GraficaBarras
+            titulo="Salidas (unidades)"
+            datos={serie('salidas')}
+            color="var(--color-principal)"
+            formato={unidades}
+            cadaCuanto={cadaCuanto}
+            alto={ALTO_GRAFICA}
+            enteros
+          />
+          {conIngresos && (
+            <div className="dashboard__ancha">
+              <GraficaBarras
+                titulo={`Ingresos generados (${moneda})`}
+                datos={serie('ingresos')}
+                color="var(--color-texto)"
+                formato={dinero}
+                cadaCuanto={cadaCuanto}
+                alto={ALTO_GRAFICA}
+              />
+              {/* Avisos para que el total no engañe */}
+              {sinPrecio > 0 && (
+                <p className="texto-suave">
+                  {sinPrecio} salida(s) de objetos sin precio no suman en los ingresos.
+                </p>
+              )}
+              {sinTasa > 0 && (
+                <p className="texto-suave">
+                  {sinTasa} salida(s) no se pudieron convertir porque no hay tasa de cambio. Conéctate a
+                  internet y pulsa Actualizar.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {conIngresos && (

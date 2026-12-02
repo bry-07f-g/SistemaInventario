@@ -10,11 +10,12 @@
 //  - cadaCuanto: cada cuántas barras (como mínimo) se escribe la etiqueta de abajo
 //    (con 24 o 30 barras no caben todas)
 //  - enteros: true si los valores son unidades (el eje sin decimales)
+//  - alto: alto del dibujo en píxeles (por defecto 220)
 import { useEffect, useRef, useState } from 'react'
 
 // Medidas del dibujo en píxeles. El ancho se mide en vivo (ver abajo) para
 // que las letras siempre tengan el mismo tamaño, sea la gráfica ancha o angosta.
-const ALTO = 220
+// El alto llega por props (ALTO es una variable más abajo).
 const IZQUIERDA = 56 // espacio para los números del eje
 const ABAJO = 28 // espacio para las etiquetas de abajo
 const ARRIBA = 12
@@ -35,7 +36,7 @@ function maximoRedondo(valor, enteros) {
   return enteros ? Math.ceil(maximo / 4) * 4 : maximo
 }
 
-function GraficaBarras({ titulo, datos, color, formato, cadaCuanto = 1, enteros = false }) {
+function GraficaBarras({ titulo, datos, color, formato, cadaCuanto = 1, enteros = false, alto: ALTO = 220 }) {
   // Barra que tiene el mouse (o el foco del teclado) encima
   const [activa, setActiva] = useState(null)
 
